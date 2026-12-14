@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generador de Garantía - OPENPORT</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --brand-navy: #0F2342;
+            --brand-orange: #FF6B00;
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+        .font-brand {
+            font-family: 'Barlow Condensed', sans-serif;
+        }
+        /* Estilos específicos para impresión / PDF */
+        @media print {
+            body {
+                background-color: white;
+                margin: 0;
+                padding: 0;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-container {
+                box-shadow: none !important;
+                margin: 0 !important;
+                padding: 15mm !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                border: none !important;
+            }
+            @page {
+                size: A4;
+                margin: 0;
+            }
+        }
+    </style>
+</head>
+<body class="text-gray-800">
+
+    <!-- Barra Superior de Control (No se imprime) -->
+    <div class="no-print bg-[#0F2342] text-white p-4 shadow-md sticky top-0 z-50">
+        <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <span class="bg-[#FF6B00] text-white text-xs font-bold px-2.5 py-1 rounded uppercase tracking-wider">Herramienta</span>
+                <h1 class="text-lg font-semibold">Generador de Certificado de Garantía</h1>
+            </div>
+            <div class="flex items-center gap-3">
+                <button onclick="setTodayDate()" class="bg-white/10 hover:bg-white/20 text-white text-sm px-3 py-2 rounded transition">
+                    Fecha de Hoy
+                </button>
+                <button onclick="window.print()" class="bg-white/10 hover:bg-white/20 text-white text-sm px-3 py-2 rounded transition hidden sm:flex items-center gap-1.5">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+                    </svg>
+                    Imprimir
+                </button>
+                <button id="btn-pdf" onclick="generarPDF()" class="bg-[#FF6B00] hover:bg-[#e05e00] text-white font-semibold text-sm px-5 py-2 rounded shadow transition flex items-center gap-2 cursor-pointer">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                    </svg>
+                    <span>Generar PDF</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="max-w-6xl mx-auto p-4 md:p-8 grid grid-cols-1 lg:grid-cols-12 gap-8">
+        
+        <!-- Panel de Edición Rápida (Izquierda - No se imprime) -->
+        <div class="no-print lg:col-span-4 space-y-5 bg-white p-6 rounded-xl shadow-sm border border-gray-200 h-fit">
+            <div>
+                <h2 class="text-base font-bold text-[#0F2342] border-b pb-2 mb-4">1. Datos del Comprobante</h2>
+                <div class="space-y-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">N° de Garantía / Orden</label>
+                        <input type="text" id="input-numero" value="0001-0000142" oninput="updateDoc()" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[#FF6B00]">
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">Fecha Emisión</label>
+                            <input type="date" id="input-fecha" oninput="updateDates()" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[#FF6B00]">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">Vencimiento (1 Año)</label>
+                            <input type="text" id="input-vencimiento" readonly class="w-full bg-gray-100 border border-gray-300 rounded-lg px-3 py-2 text-sm text-gray-600">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div>
+                <h2 class="text-base font-bold text-[#0F2342] border-b pb-2 mb-4">2. Datos del Cliente</h2>
+                <div class="space-y-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">Nombre y Apellido / Razón Social</label>
+                        <input type="text" id="input-cliente" placeholder="Ej: Juan Pérez" oninput="updateDoc()" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[#FF6B00]">
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">DNI / CUIT</label>
+                            <input type="text" id="input-dni" placeholder="Ej: 30.123.456" oninput="updateDoc()" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[#FF6B00]">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">Teléfono</label>
+                            <input type="text" id="input-telefono" placeholder="Ej: 261 555-1234" oninput="updateDoc()" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[#FF6B00]">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">Domicilio de Instalación</label>
+                        <input type="text" id="input-domicilio" placeholder="Ej: Av. San Martín 1250, Guaymallén" oninput="updateDoc()" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[#FF6B00]">
+                    </div>
+                </div>
+            </div>
+
+            <div>
+                <h2 class="text-base font-bold text-[#0F2342] border-b pb-2 mb-4">3. Portón / Automatización Cubierta</h2>
+                <div class="space-y-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">Tipo de Portón y Motor Instalado</label>
+                        <input type="text" id="input-equipo" placeholder="Ej: Portón Corredizo + Motor PPA DZ Rio 500" oninput="updateDoc()" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[#FF6B00]">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">N° de Serie Motor / Central</label>
+                        <input type="text" id="input-serie" placeholder="Ej: SN-987654321" oninput="updateDoc()" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[#FF6B00]">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">Detalle / Accesorios Incluidos</label>
+                        <textarea id="input-detalle" rows="2" placeholder="Ej: Fabricación de hoja en chapa 18, 4m de cremallera, 2 controles remotos calibrados y finales de carrera." oninput="updateDoc()" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[#FF6B00]"></textarea>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Vista Previa del Documento A4 (Derecha - Esto es lo que se imprime) -->
+        <div class="lg:col-span-8 flex justify-center">
+            <div id="certificado-pdf" class="print-container bg-white w-full max-w-[210mm] p-8 md:p-10 shadow-xl border border-gray-200 flex flex-col justify-between relative overflow-hidden">
+                
+                <!-- Barra decorativa superior -->
+                <div class="absolute top-0 left-0 right-0 h-2.5 bg-[#0F2342]">
+                    <div class="w-1/4 h-full bg-[#FF6B00]"></div>
+                </div>
+
+                <div>
+                    <!-- Encabezado con Isotipo Recreación Vectorial Exacta -->
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b-2 border-gray-100 pb-4 pt-1 gap-4">
+                        <div class="flex items-center gap-3.5">
+                            <!-- Isotipo OPENPORT SVG alineado -->
+                            <svg class="w-12 h-12 shrink-0 block" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <!-- Anillo azul marino con apertura inferior derecha -->
+                                <path d="M77.5 76.5C70.4 84.5 60 89.5 48.5 89.5C26.9609 89.5 9.5 72.0391 9.5 50.5C9.5 28.9609 26.9609 11.5 48.5 11.5C70.0391 11.5 87.5 28.9609 87.5 50.5C87.5 53.6 87.1 56.6 86.4 59.5" stroke="#0F2342" stroke-width="14.5" stroke-linecap="butt"/>
+                                <!-- Pestaña naranja inferior derecha -->
+                                <path d="M77.5 56C83.5 56 89.5 57.5 89.5 61.5V82H77.5V56Z" fill="#FF6B00"/>
+                                <!-- Punto blanco interior -->
+                                <circle cx="83.5" cy="75.5" r="2.4" fill="white"/>
+                            </svg>
+                            <span class="font-brand text-[34px] font-bold tracking-[0.06em] text-[#0F2342] leading-none">OPENPORT</span>
+                        </div>
+
+                        <div class="text-left sm:text-right">
+                            <span class="inline-block bg-[#FF6B00]/10 text-[#FF6B00] font-bold text-[10px] px-2.5 py-0.5 rounded-full uppercase tracking-wider mb-0.5">
+                                Documento Oficial
+                            </span>
+                            <h2 class="text-lg font-bold text-[#0F2342] tracking-tight">CERTIFICADO DE GARANTÍA</h2>
+                            <p class="text-xs text-gray-500 font-medium">N° <span id="doc-numero" class="text-gray-800 font-bold">0001-0000142</span></p>
+                        </div>
+                    </div>
+
+                    <!-- Vigencia Destacada -->
+                    <div class="mt-4 bg-[#0F2342] text-white rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex items-center gap-3">
+                            <div class="bg-[#FF6B00] p-2 rounded-lg">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                                </svg>
+                            </div>
+                            <div>
+                                <p class="text-[10px] text-gray-300 uppercase tracking-wider font-semibold">Cobertura de Servicio y Reparación</p>
+                                <p class="text-base font-bold">GARANTÍA VÁLIDA POR 12 MESES (1 AÑO)</p>
+                            </div>
+                        </div>
+                        <div class="flex gap-5 text-xs border-t sm:border-t-0 pt-2 sm:pt-0 border-white/10 w-full sm:w-auto justify-between sm:justify-end">
+                            <div>
+                                <span class="block text-[10px] text-gray-400">Fecha de Emisión</span>
+                                <span id="doc-fecha" class="font-semibold text-white">--/--/----</span>
+                            </div>
+                            <div>
+                                <span class="block text-[10px] text-gray-400">Válida Hasta</span>
+                                <span id="doc-vencimiento" class="font-bold text-[#FF6B00]">--/--/----</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Datos del Titular y del Equipo -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
+                        <!-- Bloque Cliente -->
+                        <div class="bg-gray-50 p-3.5 rounded-xl border border-gray-200">
+                            <h3 class="text-[11px] font-bold text-[#0F2342] uppercase tracking-wider border-b border-gray-200 pb-1.5 mb-2 flex items-center gap-1.5">
+                                <span class="w-2 h-2 rounded-full bg-[#FF6B00]"></span>
+                                Datos del Titular y Obra
+                            </h3>
+                            <div class="space-y-1.5 text-xs">
+                                <div>
+                                    <span class="text-gray-500 text-[11px] block">Cliente / Razón Social:</span>
+                                    <span id="doc-cliente" class="font-semibold text-gray-900">Consumidor Final</span>
+                                </div>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <div>
+                                        <span class="text-gray-500 text-[11px] block">DNI / CUIT:</span>
+                                        <span id="doc-dni" class="font-medium text-gray-800">-</span>
+                                    </div>
+                                    <div>
+                                        <span class="text-gray-500 text-[11px] block">Teléfono:</span>
+                                        <span id="doc-telefono" class="font-medium text-gray-800">-</span>
+                                    </div>
+                                </div>
+                                <div>
+                                    <span class="text-gray-500 text-[11px] block">Domicilio de Instalación:</span>
+                                    <span id="doc-domicilio" class="font-medium text-gray-800">-</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Bloque Equipo / Servicio -->
+                        <div class="bg-gray-50 p-3.5 rounded-xl border border-gray-200">
+                            <h3 class="text-[11px] font-bold text-[#0F2342] uppercase tracking-wider border-b border-gray-200 pb-1.5 mb-2 flex items-center gap-1.5">
+                                <span class="w-2 h-2 rounded-full bg-[#0F2342]"></span>
+                                Detalle del Portón / Automatización
+                            </h3>
+                            <div class="space-y-1.5 text-xs">
+                                <div>
+                                    <span class="text-gray-500 text-[11px] block">Trabajo / Equipo Instalado:</span>
+                                    <span id="doc-equipo" class="font-semibold text-gray-900">A especificar</span>
+                                </div>
+                                <div>
+                                    <span class="text-gray-500 text-[11px] block">N° Serie Motor / Central:</span>
+                                    <span id="doc-serie" class="font-mono text-[11px] bg-white px-2 py-0.5 rounded border border-gray-200 text-gray-800 inline-block mt-0.5">-</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Observaciones / Trabajos Realizados -->
+                    <div class="mt-3 bg-gray-50 p-3 rounded-xl border border-gray-200">
+                        <span class="text-gray-500 text-[11px] font-semibold uppercase block mb-0.5">Especificaciones Técnicas y Accesorios:</span>
+                        <p id="doc-detalle" class="text-xs text-gray-700 leading-snug">
+                            Fabricación, montaje y automatización verificados bajo estándares técnicos y de seguridad OPENPORT.
+                        </p>
+                    </div>
+
+                    <!-- Condiciones Generales de la Garantía -->
+                    <div class="mt-4">
+                        <h3 class="text-xs font-bold text-[#0F2342] uppercase tracking-wider border-b-2 border-[#0F2342] pb-1 mb-2">
+                            Términos y Condiciones de la Garantía
+                        </h3>
+                        <div class="text-[11px] text-gray-600 space-y-1.5 leading-snug text-justify">
+                            <p>
+                                <strong class="text-gray-800">1. Alcance y Cobertura:</strong> <strong>OPENPORT</strong> garantiza el correcto funcionamiento estructural y electromecánico del portón y/o equipo de automatización detallado por el plazo de <strong>un (1) año</strong> a partir de la fecha de entrega. La cobertura incluye defectos de fabricación en herrajes/estructura, fallas en el motorreductor, placa electrónica y mano de obra de instalación realizada por nuestro personal.
+                            </p>
+                            <p>
+                                <strong class="text-gray-800">2. Asistencia Técnica:</strong> Ante cualquier desperfecto cubierto, el titular deberá comunicarse con soporte presentando este certificado. <strong>OPENPORT</strong> coordinará la visita técnica o reparación en taller sin costo de mano de obra ni repuestos incluidos en la cobertura.
+                            </p>
+                            <p>
+                                <strong class="text-gray-800">3. Exclusiones y Caducidad:</strong> La garantía quedará automáticamente sin efecto en los siguientes supuestos: (a) Golpes, choques vehiculares, forzamiento manual brusco o intentos de intrusión/vandalismo; (b) Daños causados por descargas atmosféricas (rayos), cortes de luz, baja o alta tensión eléctrica, o ausencia de puesta a tierra y protección térmica adecuada en la línea de alimentación; (c) Inundaciones, ingreso de agua/humedad en motores no estancos o plagas (insectos/roedores) dentro de la central electrónica; (d) Desgaste natural de consumibles (pilas de controles remotos, burletes, pintura por exposición solar); (e) Modificaciones, soldaduras, regulaciones o reparaciones efectuadas por terceros ajenos a OPENPORT.
+                            </p>
+                            <p>
+                                <strong class="text-gray-800">4. Mantenimiento Preventivo:</strong> Para conservar la validez de la garantía, el usuario deberá mantener libres de obstrucciones las guías, rieles y cremalleras (piedras, tierra, hojas o hielo), evitando forzar el desplazamiento del portón ante bloqueos mecánicos.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Pie de página: Firmas y Contacto -->
+                <div class="mt-5 pt-4 border-t border-gray-200">
+                    <!-- Doble bloque de firmas -->
+                    <div class="grid grid-cols-2 gap-10 mb-5">
+                        <div class="text-center">
+                            <div class="h-12 border-b border-dashed border-gray-400 mb-1.5 flex items-end justify-center pb-1">
+                                <span class="font-brand text-base tracking-widest text-[#0F2342]/35 select-none">OPENPORT</span>
+                            </div>
+                            <p class="text-[11px] font-bold text-[#0F2342]">Firma / Sello Autorizado OPENPORT</p>
+                            <p class="text-[10px] text-gray-500">Responsable Técnico / Instalación</p>
+                        </div>
+                        <div class="text-center">
+                            <div class="h-12 border-b border-dashed border-gray-400 mb-1.5"></div>
+                            <p class="text-[11px] font-bold text-[#0F2342]">Firma de Conformidad del Cliente</p>
+                            <p class="text-[10px] text-gray-500">Aclaración y DNI — Recepción Conforme</p>
+                        </div>
+                    </div>
+
+                    <!-- Datos fijos de contacto ordenados -->
+                    <div class="bg-[#0F2342]/[0.03] rounded-lg px-4 py-2.5 text-[11px] text-gray-700 border border-gray-200/80">
+                        <div class="flex flex-col sm:flex-row items-center justify-between gap-1 border-b border-gray-200/70 pb-1.5 mb-1.5">
+                            <span class="font-bold text-[#0F2342] tracking-tight">OPENPORT — Fabricación y Automatización de Portones</span>
+                            <span class="text-[10px] text-gray-500 font-medium">Mendoza, Argentina</span>
+                        </div>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center sm:text-left text-[10.5px]">
+                            <div class="flex items-center justify-center sm:justify-start gap-2">
+                                <svg class="w-4 h-4 text-[#0F2342] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M3 21l1.65-3.8a9 9 0 1 1 3.4 2.9L3 21" />
+                                    <path d="M9 10a.5.5 0 0 0 1 0V9a.5.5 0 0 0-1 0v1a5 5 0 0 0 5 5h1a.5.5 0 0 0 0-1h-1a.5.5 0 0 0 0 1" />
+                                </svg>
+                                <div>
+                                    <span class="text-gray-400 block text-[9.5px] uppercase font-semibold leading-tight">Tel / WhatsApp</span>
+                                    <strong class="text-gray-800">261 374-1090</strong>
+                                </div>
+                            </div>
+                            <div class="flex items-center justify-center sm:justify-start gap-2">
+                                <svg class="w-4 h-4 text-[#0F2342] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                    <circle cx="12" cy="12" r="10" />
+                                    <line x1="2" y1="12" x2="22" y2="12" />
+                                    <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+                                </svg>
+                                <div>
+                                    <span class="text-gray-400 block text-[9.5px] uppercase font-semibold leading-tight">Sitio Web</span>
+                                    <strong class="text-gray-800">openportmza.com</strong>
+                                </div>
+                            </div>
+                            <div class="flex items-center justify-center sm:justify-start gap-2">
+                                <svg class="w-4 h-4 text-[#0F2342] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                    <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
+                                    <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+                                    <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
+                                </svg>
+                                <div>
+                                    <span class="text-gray-400 block text-[9.5px] uppercase font-semibold leading-tight">Instagram</span>
+                                    <strong class="text-gray-800">@openportmza</strong>
+                                </div>
+                            </div>
+                            <div class="flex items-center justify-center sm:justify-start gap-2">
+                                <svg class="w-4 h-4 text-[#0F2342] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                    <rect x="2" y="4" width="20" height="16" rx="2" />
+                                    <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+                                </svg>
+                                <div>
+                                    <span class="text-gray-400 block text-[9.5px] uppercase font-semibold leading-tight">Correo Electrónico</span>
+                                    <strong class="text-gray-800">openportmza@gmail.com</strong>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Función para descargar el PDF directamente en 1 sola hoja A4 sin recortes
+        async function generarPDF() {
+            const btn = document.getElementById('btn-pdf');
+            const btnSpan = btn.querySelector('span');
+            const originalText = btnSpan.textContent;
+            
+            btnSpan.textContent = 'Generando...';
+            btn.disabled = true;
+            btn.classList.add('opacity-75');
+
+            const sourceElement = document.getElementById('certificado-pdf');
+            const clienteRaw = document.getElementById('input-cliente').value.trim() || 'Cliente';
+            const numeroRaw = document.getElementById('input-numero').value.trim() || '001';
+            const safeCliente = clienteRaw.replace(/[^a-zA-Z0-9áéíóúÁÉÍÓÚñÑ\s-]/g, '').replace(/\s+/g, '_');
+
+            // Crear un contenedor temporal aislado en (0,0) para evitar cualquier recorte por scroll o ancho de pantalla
+            const sandbox = document.createElement('div');
+            sandbox.style.position = 'fixed';
+            sandbox.style.top = '0';
+            sandbox.style.left = '0';
+            sandbox.style.width = '794px';
+            sandbox.style.height = '1122px';
+            sandbox.style.zIndex = '-9999';
+            sandbox.style.backgroundColor = '#ffffff';
+            sandbox.style.overflow = 'hidden';
+
+            const clone = sourceElement.cloneNode(true);
+            clone.classList.remove('shadow-xl', 'border', 'border-gray-200', 'w-full', 'max-w-[210mm]');
+            clone.style.width = '794px';
+            clone.style.height = '1122px';
+            clone.style.margin = '0';
+            clone.style.padding = '36px 42px';
+            clone.style.boxSizing = 'border-box';
+
+            sandbox.appendChild(clone);
+            document.body.appendChild(sandbox);
+
+            try {
+                // Esperar un instante para asegurar el renderizado del clon
+                await new Promise(resolve => setTimeout(resolve, 100));
+
+                const canvas = await html2canvas(clone, {
+                    scale: 2,
+                    useCORS: true,
+                    backgroundColor: '#ffffff',
+                    width: 794,
+                    height: 1122,
+                    windowWidth: 794,
+                    windowHeight: 1122,
+                    x: 0,
+                    y: 0,
+                    scrollX: 0,
+                    scrollY: 0
+                });
+
+                const imgData = canvas.toDataURL('image/jpeg', 0.98);
+                const { jsPDF } = window.jspdf;
+                const pdf = new jsPDF({
+                    orientation: 'portrait',
+                    unit: 'mm',
+                    format: 'a4'
+                });
+
+                // Insertar la imagen ajustada exactamente al área A4 (210mm x 297mm)
+                pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297);
+                pdf.save(`Garantia_OPENPORT_${numeroRaw}_${safeCliente}.pdf`);
+            } catch (err) {
+                console.error('Error al generar PDF:', err);
+            } finally {
+                document.body.removeChild(sandbox);
+                btnSpan.textContent = originalText;
+                btn.disabled = false;
+                btn.classList.remove('opacity-75');
+            }
+        }
+
+        // Inicializar fechas al cargar
+        function setTodayDate() {
+            const today = new Date();
+            const yyyy = today.getFullYear();
+            const mm = String(today.getMonth() + 1).padStart(2, '0');
+            const dd = String(today.getDate()).padStart(2, '0');
+            document.getElementById('input-fecha').value = `${yyyy}-${mm}-${dd}`;
+            updateDates();
+        }
+
+        function updateDates() {
+            const dateVal = document.getElementById('input-fecha').value;
+            if (!dateVal) return;
+
+            const parts = dateVal.split('-');
+            const startDate = new Date(parts[0], parts[1] - 1, parts[2]);
+            
+            // Sumar 1 año exacto
+            const endDate = new Date(startDate);
+            endDate.setFullYear(endDate.getFullYear() + 1);
+
+            const formatDate = (d) => {
+                const day = String(d.getDate()).padStart(2, '0');
+                const month = String(d.getMonth() + 1).padStart(2, '0');
+                const year = d.getFullYear();
+                return `${day}/${month}/${year}`;
+            };
+
+            const formattedStart = formatDate(startDate);
+            const formattedEnd = formatDate(endDate);
+
+            document.getElementById('input-vencimiento').value = formattedEnd;
+            document.getElementById('doc-fecha').textContent = formattedStart;
+            document.getElementById('doc-vencimiento').textContent = formattedEnd;
+        }
+
+        function updateDoc() {
+            const fields = [
+                { in: 'input-numero', out: 'doc-numero', def: '0001-0000001' },
+                { in: 'input-cliente', out: 'doc-cliente', def: 'Consumidor Final' },
+                { in: 'input-dni', out: 'doc-dni', def: '-' },
+                { in: 'input-telefono', out: 'doc-telefono', def: '-' },
+                { in: 'input-domicilio', out: 'doc-domicilio', def: '-' },
+                { in: 'input-equipo', out: 'doc-equipo', def: 'A especificar' },
+                { in: 'input-serie', out: 'doc-serie', def: '-' },
+                { in: 'input-detalle', out: 'doc-detalle', def: 'Fabricación, montaje y automatización verificados bajo estándares técnicos y de seguridad OPENPORT.' }
+            ];
+
+            fields.forEach(f => {
+                const val = document.getElementById(f.in).value.trim();
+                document.getElementById(f.out).textContent = val !== '' ? val : f.def;
+            });
+        }
+
+        // Ejecutar al inicio
+        setTodayDate();
+        updateDoc();
+    </script>
+</body>
+</html>
